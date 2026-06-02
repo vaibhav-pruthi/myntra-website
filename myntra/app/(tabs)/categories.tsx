@@ -8,18 +8,15 @@ import {
   TouchableOpacity,
   ScrollView,
   ActivityIndicator,
+  useWindowDimensions,
 } from "react-native";
 
-import { Collapsible } from "@/components/Collapsible";
-import { ExternalLink } from "@/components/ExternalLink";
-import ParallaxScrollView from "@/components/ParallaxScrollView";
-import { ThemedText } from "@/components/ThemedText";
-import { ThemedView } from "@/components/ThemedView";
-import { IconSymbol } from "@/components/ui/IconSymbol";
 import React, { useEffect, useState } from "react";
-import { useRouter } from "expo-router";
+import { useRouter, useLocalSearchParams } from "expo-router";
 import { Search, X } from "lucide-react-native";
+import { useTheme } from "@/context/ThemeContext";
 import axios from "axios";
+import { API_URL } from "@/utils/api";
 
 // const categories = [
 //   {
@@ -120,18 +117,35 @@ import axios from "axios";
 
 export default function TabTwoScreen() {
   const router = useRouter();
+  const { categoryId } = useLocalSearchParams<{ categoryId?: string }>();
+  const { width } = useWindowDimensions();
   const [searchQuery, setSearchQuery] = useState("");
+  const { colors } = useTheme();
+  
+  const styles = getStyles(colors);
+  
+  const numColumns = width < 600 ? 2 : width < 960 ? 3 : width < 1200 ? 4 : 5;
+  const cardWidth = `${100 / numColumns - 2}%` as any;
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [selectedSubcategory, setSelectedSubcategory] = useState<string | null>(
     null
   );
   const [isLoading, setIsLoading] = useState(false);
   const [categories, setcategories] = useState<any>(null);
+
+  useEffect(() => {
+    if (categoryId) {
+      setSelectedCategory(categoryId);
+      setSelectedSubcategory(null);
+      setSearchQuery("");
+    }
+  }, [categoryId]);
+
   useEffect(() => {
     const fetchproduct = async () => {
       try {
         setIsLoading(true);
-        const cat = await axios.get("https://myntra-clone-xj36.onrender.com/category");
+        const cat = await axios.get(`${API_URL}/category`);
         setcategories(cat.data);
       } catch (error) {
         console.log(error);
@@ -145,14 +159,14 @@ export default function TabTwoScreen() {
   if (isLoading) {
     return (
       <View style={styles.loaderContainer}>
-        <ActivityIndicator size="large" color="#ff3f6c" />
+        <ActivityIndicator size="large" color={colors.primary} />
       </View>
     );
   }
   if (!categories) {
     return (
       <View style={styles.container}>
-        <Text>Categories not found</Text>
+        <Text style={{ color: colors.text }}>Categories not found</Text>
       </View>
     );
   }
@@ -194,7 +208,7 @@ export default function TabTwoScreen() {
     return products?.map((product: any) => (
       <TouchableOpacity
         key={product._id}
-        style={styles.productCard}
+        style={[styles.productCard, { width: cardWidth, marginHorizontal: "1%" }]}
         onPress={() => router.push(`/product/${product._id}`)}
       >
         <Image source={{ uri: product.images[0] }} style={styles.productImage} />
@@ -211,294 +225,313 @@ export default function TabTwoScreen() {
   };
   return (
     <View style={styles.container}>
-      <View style={styles.header}>
-        <Text style={styles.headerTitle}>Categories</Text>
-      </View>
-
-      <View style={styles.searchContainer}>
-        <View style={styles.searchInputContainer}>
-          <Search size={20} color="#666" style={styles.searchIcon} />
-          <TextInput
-            style={styles.searchInput}
-            placeholder="Search for products, brands and more"
-            value={searchQuery}
-            onChangeText={handleSearch}
-          />
-          {searchQuery !== "" && (
-            <TouchableOpacity onPress={clearSearch}>
-              <X size={20} color="#666" />
-            </TouchableOpacity>
-          )}
+      <View style={styles.contentWrapper}>
+        <View style={styles.header}>
+          <Text style={styles.headerTitle}>Categories</Text>
         </View>
-      </View>
-      <ScrollView style={styles.content}>
-        {!selectedCategory && (
-          <View style={styles.categoriesGrid}>
-            {filtercategories?.map((category: any) => (
-              <TouchableOpacity
-                key={category._id}
-                style={styles.categoryCard}
-                onPress={() => handleCategorySelect(category._id)}
-              >
-                <Image
-                  source={{ uri: category.image }}
-                  style={styles.categoryImage}
-                />
-                <View style={styles.categoryInfo}>
-                  <Text style={styles.categoryName}>{category.name}</Text>
-                  <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-                    <View style={styles.subcategories}>
-                      {category?.subcategory?.map((sub: any, index: any) => (
-                        <TouchableOpacity
-                          key={index}
-                          style={styles.subcategoryTag}
-                          onPress={() => handleSubcategorySelect(sub)}
-                        >
-                          <Text style={styles.subcategoryText}>{sub}</Text>
-                        </TouchableOpacity>
-                      ))}
-                    </View>
-                  </ScrollView>
-                </View>
+
+        <View style={styles.searchContainer}>
+          <View style={styles.searchInputContainer}>
+            <Search size={20} color={colors.textMuted} style={styles.searchIcon} />
+            <TextInput
+              style={styles.searchInput}
+              placeholder="Search for products, brands and more"
+              placeholderTextColor={colors.textMuted}
+              value={searchQuery}
+              onChangeText={handleSearch}
+            />
+            {searchQuery !== "" && (
+              <TouchableOpacity onPress={clearSearch}>
+                <X size={20} color={colors.textMuted} />
               </TouchableOpacity>
-            ))}
+            )}
           </View>
-        )}
-
-        {selectedcategorydata && (
-          <View style={styles.categoryDetail}>
-            <View style={styles.categoryHeader}>
-              <TouchableOpacity
-                style={styles.backButton}
-                onPress={() => setSelectedCategory(null)}
-              >
-                <Text style={styles.backButtonText}>← Back to Categories</Text>
-              </TouchableOpacity>
-              <Text style={styles.categoryTitle}>
-                {selectedcategorydata.name}
-              </Text>
+        </View>
+        <ScrollView style={styles.content}>
+          {!selectedCategory && (
+            <View style={styles.categoriesGrid}>
+              {filtercategories?.map((category: any) => (
+                <TouchableOpacity
+                  key={category._id}
+                  style={styles.categoryCard}
+                  onPress={() => handleCategorySelect(category._id)}
+                >
+                  <Image
+                    source={{ uri: category.image }}
+                    style={styles.categoryImage}
+                  />
+                  <View style={styles.categoryInfo}>
+                    <Text style={styles.categoryName}>{category.name}</Text>
+                    <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                      <View style={styles.subcategories}>
+                        {category?.subcategory?.map((sub: any, index: any) => (
+                          <TouchableOpacity
+                            key={index}
+                            style={styles.subcategoryTag}
+                            onPress={() => handleSubcategorySelect(sub)}
+                          >
+                            <Text style={styles.subcategoryText}>{sub}</Text>
+                          </TouchableOpacity>
+                        ))}
+                      </View>
+                    </ScrollView>
+                  </View>
+                </TouchableOpacity>
+              ))}
             </View>
+          )}
 
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              style={styles.subcategoriesScroll}
-            >
-              {selectedcategorydata.subcategory.map(
-                (sub: any, index: any) => (
-                  <TouchableOpacity
-                    key={index}
-                    style={[
-                      styles.subcategoryButton,
-                      selectedSubcategory === sub && styles.selectedSubcategory,
-                    ]}
-                    onPress={() => handleSubcategorySelect(sub)}
-                  >
-                    <Text
+          {selectedcategorydata && (
+            <View style={styles.categoryDetail}>
+              <View style={styles.categoryHeader}>
+                <TouchableOpacity
+                  style={styles.backButton}
+                  onPress={() => setSelectedCategory(null)}
+                >
+                  <Text style={styles.backButtonText}>← Back to Categories</Text>
+                </TouchableOpacity>
+                <Text style={styles.categoryTitle}>
+                  {selectedcategorydata.name}
+                </Text>
+              </View>
+
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                style={styles.subcategoriesScroll}
+              >
+                {selectedcategorydata.subcategory.map(
+                  (sub: any, index: any) => (
+                    <TouchableOpacity
+                      key={index}
                       style={[
-                        styles.subcategoryButtonText,
-                        selectedSubcategory === sub &&
-                          styles.selectedSubcategoryText,
+                        styles.subcategoryButton,
+                        selectedSubcategory === sub && styles.selectedSubcategory,
                       ]}
+                      onPress={() => handleSubcategorySelect(sub)}
                     >
-                      {sub}
-                    </Text>
-                  </TouchableOpacity>
-                )
-              )}
-            </ScrollView>
-            <View style={styles.productsGrid}>
-              {renderProducts(selectedcategorydata?.productId)}
+                      <Text
+                        style={[
+                          styles.subcategoryButtonText,
+                          selectedSubcategory === sub &&
+                            styles.selectedSubcategoryText,
+                        ]}
+                      >
+                        {sub}
+                      </Text>
+                    </TouchableOpacity>
+                  )
+                )}
+              </ScrollView>
+              <View style={styles.productsGrid}>
+                {renderProducts(selectedcategorydata?.productId)}
+              </View>
             </View>
-          </View>
-        )}
-      </ScrollView>
+          )}
+        </ScrollView>
+      </View>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  loaderContainer: {
-    flex: 1,
-    justifyContent: "center",
-    alignItems: "center",
-    backgroundColor: "#fff",
-  },
-  container: {
-    flex: 1,
-    backgroundColor: "#fff",
-  },
-  header: {
-    padding: 15,
-    paddingTop: 50,
-    backgroundColor: "#fff",
-    borderBottomWidth: 1,
-    borderBottomColor: "#f0f0f0",
-  },
-  headerTitle: {
-    fontSize: 24,
-    fontWeight: "bold",
-    color: "#3e3e3e",
-  },
-  searchContainer: {
-    padding: 15,
-    backgroundColor: "#fff",
-    borderBottomWidth: 1,
-    borderBottomColor: "#f0f0f0",
-  },
-  searchInputContainer: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: "#f5f5f5",
-    borderRadius: 10,
-    padding: 10,
-  },
-  searchIcon: {
-    marginRight: 10,
-  },
-  searchInput: {
-    flex: 1,
-    fontSize: 16,
-    color: "#3e3e3e",
-  },
-  content: {
-    flex: 1,
-  },
-  categoriesGrid: {
-    padding: 15,
-  },
-  categoryCard: {
-    backgroundColor: "#fff",
-    borderRadius: 10,
-    marginBottom: 15,
-    shadowColor: "#000",
-    shadowOffset: {
-      width: 0,
-      height: 2,
+const getStyles = (colors: any) =>
+  StyleSheet.create({
+    loaderContainer: {
+      flex: 1,
+      justifyContent: "center",
+      alignItems: "center",
+      backgroundColor: colors.background,
     },
-    shadowOpacity: 0.1,
-    shadowRadius: 3.84,
-    elevation: 5,
-    overflow: "hidden",
-  },
-  categoryImage: {
-    width: "100%",
-    height: 150,
-  },
-  categoryInfo: {
-    padding: 15,
-  },
-  categoryName: {
-    fontSize: 18,
-    fontWeight: "bold",
-    color: "#3e3e3e",
-    marginBottom: 10,
-  },
-  subcategories: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-  },
-  subcategoryTag: {
-    backgroundColor: "#f5f5f5",
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 15,
-    marginRight: 8,
-    marginBottom: 8,
-  },
-  subcategoryText: {
-    fontSize: 14,
-    color: "#666",
-  },
-  categoryDetail: {
-    flex: 1,
-    padding: 15,
-  },
-  categoryHeader: {
-    marginBottom: 15,
-  },
-  backButton: {
-    marginBottom: 10,
-  },
-  backButtonText: {
-    color: "#ff3f6c",
-    fontSize: 16,
-  },
-  categoryTitle: {
-    fontSize: 24,
-    fontWeight: "bold",
-    color: "#3e3e3e",
-  },
-  subcategoriesScroll: {
-    marginBottom: 15,
-  },
-  subcategoryButton: {
-    paddingHorizontal: 20,
-    paddingVertical: 10,
-    borderRadius: 20,
-    backgroundColor: "#f5f5f5",
-    marginRight: 10,
-  },
-  selectedSubcategory: {
-    backgroundColor: "#ff3f6c",
-  },
-  subcategoryButtonText: {
-    fontSize: 14,
-    color: "#3e3e3e",
-  },
-  selectedSubcategoryText: {
-    color: "#fff",
-  },
-  productsGrid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    justifyContent: "space-between",
-  },
-  productCard: {
-    width: "48%",
-    backgroundColor: "#fff",
-    borderRadius: 10,
-    marginBottom: 15,
-    shadowColor: "#000",
-    shadowOffset: {
-      width: 0,
-      height: 2,
+    container: {
+      flex: 1,
+      backgroundColor: colors.background,
     },
-    shadowOpacity: 0.1,
-    shadowRadius: 3.84,
-    elevation: 5,
-    overflow: "hidden",
-  },
-  productImage: {
-    width: "100%",
-    height: 200,
-    resizeMode: "cover",
-  },
-  productInfo: {
-    padding: 10,
-  },
-  brandName: {
-    fontSize: 14,
-    color: "#666",
-    marginBottom: 4,
-  },
-  productName: {
-    fontSize: 16,
-    color: "#3e3e3e",
-    marginBottom: 8,
-  },
-  priceRow: {
-    flexDirection: "row",
-    alignItems: "center",
-  },
-  price: {
-    fontSize: 16,
-    fontWeight: "bold",
-    color: "#3e3e3e",
-    marginRight: 8,
-  },
-  discount: {
-    fontSize: 14,
-    color: "#ff3f6c",
-  },
-});
+    header: {
+      padding: 15,
+      paddingTop: 50,
+      backgroundColor: colors.surface,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.border,
+    },
+    headerTitle: {
+      fontSize: 24,
+      fontWeight: "bold",
+      color: colors.text,
+    },
+    searchContainer: {
+      padding: 15,
+      backgroundColor: colors.surface,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.border,
+    },
+    searchInputContainer: {
+      flexDirection: "row",
+      alignItems: "center",
+      backgroundColor: colors.inputBg,
+      borderRadius: 10,
+      padding: 10,
+    },
+    searchIcon: {
+      marginRight: 10,
+    },
+    searchInput: {
+      flex: 1,
+      fontSize: 16,
+      color: colors.text,
+    },
+    content: {
+      flex: 1,
+    },
+    categoriesGrid: {
+      padding: 15,
+    },
+    categoryCard: {
+      backgroundColor: colors.surface,
+      borderRadius: 10,
+      marginBottom: 15,
+      shadowColor: colors.cardShadow,
+      shadowOffset: {
+        width: 0,
+        height: 2,
+      },
+      shadowOpacity: 0.1,
+      shadowRadius: 3.84,
+      elevation: 5,
+      overflow: "hidden",
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    categoryImage: {
+      width: "100%",
+      height: 150,
+    },
+    categoryInfo: {
+      padding: 15,
+    },
+    categoryName: {
+      fontSize: 18,
+      fontWeight: "bold",
+      color: colors.text,
+      marginBottom: 10,
+    },
+    subcategories: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+    },
+    subcategoryTag: {
+      backgroundColor: colors.inputBg,
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+      borderRadius: 15,
+      marginRight: 8,
+      marginBottom: 8,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    subcategoryText: {
+      fontSize: 14,
+      color: colors.textMuted,
+    },
+    categoryDetail: {
+      flex: 1,
+      padding: 15,
+    },
+    categoryHeader: {
+      marginBottom: 15,
+    },
+    backButton: {
+      marginBottom: 10,
+    },
+    backButtonText: {
+      color: colors.primary,
+      fontSize: 16,
+    },
+    categoryTitle: {
+      fontSize: 24,
+      fontWeight: "bold",
+      color: colors.text,
+    },
+    subcategoriesScroll: {
+      marginBottom: 15,
+    },
+    subcategoryButton: {
+      paddingHorizontal: 20,
+      paddingVertical: 10,
+      borderRadius: 20,
+      backgroundColor: colors.inputBg,
+      marginRight: 10,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    selectedSubcategory: {
+      backgroundColor: colors.primary,
+      borderColor: colors.primary,
+    },
+    subcategoryButtonText: {
+      fontSize: 14,
+      color: colors.text,
+    },
+    selectedSubcategoryText: {
+      color: "#fff",
+    },
+    productsGrid: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      justifyContent: "space-between",
+    },
+    productCard: {
+      width: "48%",
+      backgroundColor: colors.surface,
+      borderRadius: 10,
+      marginBottom: 15,
+      shadowColor: colors.cardShadow,
+      shadowOffset: {
+        width: 0,
+        height: 2,
+      },
+      shadowOpacity: 0.1,
+      shadowRadius: 3.84,
+      elevation: 5,
+      overflow: "hidden",
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    productImage: {
+      width: "100%",
+      height: 200,
+      resizeMode: "cover",
+    },
+    productInfo: {
+      padding: 10,
+    },
+    brandName: {
+      fontSize: 14,
+      color: colors.textMuted,
+      marginBottom: 4,
+    },
+    productName: {
+      fontSize: 16,
+      color: colors.text,
+      marginBottom: 8,
+    },
+    priceRow: {
+      flexDirection: "row",
+      alignItems: "center",
+    },
+    price: {
+      fontSize: 16,
+      fontWeight: "bold",
+      color: colors.text,
+      marginRight: 8,
+    },
+    discount: {
+      fontSize: 14,
+      color: colors.primary,
+    },
+    contentWrapper: {
+      width: "100%",
+      maxWidth: 1200,
+      alignSelf: "center",
+      flex: 1,
+    },
+  });

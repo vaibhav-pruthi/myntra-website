@@ -8,4 +8,7 @@ const WishlistSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+WishlistSchema.index({ userId: 1 });
+WishlistSchema.index({ productId: 1 });
+
 module.exports = mongoose.model("Wishlist", WishlistSchema);

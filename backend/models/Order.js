@@ -25,11 +25,15 @@ const OrderSchema = new mongoose.Schema(
     status: String,
     items: [OrderItemSchema],
     total: Number,
+    couponCode: String,
+    couponDiscount: Number,
     shippingAddress: String,
     paymentMethod: String,
     tracking: TrackingSchema,
   },
   { timestamps: true }
 );
+
+OrderSchema.index({ userId: 1 });
 
 module.exports = mongoose.model("Order", OrderSchema);
