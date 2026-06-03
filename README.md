@@ -37,7 +37,7 @@ Open a terminal in the `backend` folder:
    Create a `.env` file in the `backend` directory (automatically created for you):
    ```env
    PORT=5000
-   MONGO_URI=mongodb://localhost:27017/myntra
+   MONGO_URI="UrL"
    ```
 3. **Seed the database**:
    Run the database seed script to populate products and categories:
